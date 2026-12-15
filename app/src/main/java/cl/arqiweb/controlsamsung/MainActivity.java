@@ -102,7 +102,8 @@ public class MainActivity extends Activity {
     private static final int YT_RED = Color.parseColor("#FF0000");
 
     // Teclado en pantalla de YouTube (cuadrícula). Fila 4 = barra espaciadora (col 0).
-    private static final String[] YT_ROWS = {"abcdefg", "hijklmn", "opqrstu", "vwxyz-'"};
+    // A B C D E F G | H I J K L M N | Ñ O P Q R S T | U V W X Y Z -
+    private static final String[] YT_ROWS = {"abcdefg", "hijklmn", "ñopqrst", "uvwxyz-"};
     private static final int YT_SPACE_ROW = 4;
     private static final long YT_MOVE_MS = 200;
     private static final long YT_PRESS_MS = 320;
@@ -683,8 +684,10 @@ public class MainActivity extends Activity {
     }
 
     private static String normalizeYt(String raw) {
-        String t = Normalizer.normalize(raw.toLowerCase(Locale.ROOT), Normalizer.Form.NFD);
-        return t.replaceAll("\\p{M}", "");
+        // La ñ se conserva (está en el teclado); el resto de los tildes se quitan.
+        String t = raw.toLowerCase(Locale.ROOT).replace("ñ", "\u0001");
+        t = Normalizer.normalize(t, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        return t.replace("\u0001", "ñ");
     }
 
     private static int[] findYt(char ch) {
