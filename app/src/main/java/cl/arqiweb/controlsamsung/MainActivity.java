@@ -26,7 +26,9 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.CompoundButton;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -37,7 +39,9 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
+import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
 import javax.net.ssl.HostnameVerifier;
@@ -95,6 +99,13 @@ public class MainActivity extends Activity {
     private static final int BLUE = Color.parseColor("#1565C0");
     private static final int GREEN = Color.parseColor("#2E7D32");
     private static final int PURPLE = Color.parseColor("#6A1B9A");
+    private static final int YT_RED = Color.parseColor("#FF0000");
+
+    // Teclado en pantalla de YouTube (cuadrícula). Fila 4 = barra espaciadora (col 0).
+    private static final String[] YT_ROWS = {"abcdefg", "hijklmn", "opqrstu", "vwxyz-'"};
+    private static final int YT_SPACE_ROW = 4;
+    private static final long YT_MOVE_MS = 200;
+    private static final long YT_PRESS_MS = 320;
 
     private ConsumerIrManager ir;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -115,10 +126,15 @@ public class MainActivity extends Activity {
     private LinearLayout textPanel;
     private EditText textField;
     private boolean suppressWatcher = false;
+
+    // Modo YouTube (escritura por infrarrojo recorriendo el teclado en pantalla)
+    private boolean ytMode = false;
+    private volatile boolean ytBusy = false;
+    private TextView ytStatus;
     private final Runnable sendTextRunnable = new Runnable() {
         @Override
         public void run() {
-            sendText(textField.getText().toString());
+            if (!ytMode) sendText(textField.getText().toString());
         }
     };
 
@@ -215,6 +231,25 @@ public class MainActivity extends Activity {
         });
         root.addView(forget);
 
+        // ---- Modo YouTube ----
+        Switch ytSwitch = new Switch(this);
+        ytSwitch.setText("Modo YouTube (escribe por infrarrojo)");
+        ytSwitch.setTextColor(Color.WHITE);
+        ytSwitch.setTextSize(15);
+        ytSwitch.setPadding(px(8), px(8), px(8), px(8));
+        ytMode = prefs.getBoolean("yt", false);
+        ytSwitch.setChecked(ytMode);
+        ytSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                ytMode = checked;
+                prefs.edit().putBoolean("yt", checked).apply();
+                applyYtStyle();
+                if (checked) openTextPanel(false);
+            }
+        });
+        root.addView(ytSwitch);
+
         // ---- Voz y teclado ----
         root.addView(row(
                 action("🎤 Dictar", PURPLE, new Runnable() {
@@ -245,6 +280,12 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, px(52));
         tLp.setMargins(px(5), px(5), px(5), px(5));
         textPanel.addView(textField, tLp);
+        ytStatus = new TextView(this);
+        ytStatus.setTextColor(Color.parseColor("#FFCDD2"));
+        ytStatus.setTextSize(13);
+        ytStatus.setPadding(px(8), 0, px(8), 0);
+        ytStatus.setVisibility(View.GONE);
+        textPanel.addView(ytStatus);
         textField.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
@@ -266,7 +307,13 @@ public class MainActivity extends Activity {
                 action("Borrar", KEY, new Runnable() {
                     @Override
                     public void run() {
+                        if (ytBusy) {
+                            ytBusy = false;
+                            setYtStatus("Escritura detenida");
+                        }
+                        suppressWatcher = true;
                         textField.setText("");
+                        suppressWatcher = false;
                     }
                 }),
                 action("✓ Listo", GREEN, new Runnable() {
@@ -276,6 +323,7 @@ public class MainActivity extends Activity {
                     }
                 })));
         root.addView(textPanel);
+        applyYtStyle();
 
         // ---- Control infrarrojo ----
         root.addView(gap(10));
@@ -323,6 +371,7 @@ public class MainActivity extends Activity {
     protected void onStop() {
         super.onStop();
         handler.removeCallbacksAndMessages(null);
+        ytBusy = false;
         disconnect();
     }
 
@@ -562,6 +611,11 @@ public class MainActivity extends Activity {
     private void finishText() {
         handler.removeCallbacks(sendTextRunnable);
         String t = textField.getText().toString();
+        if (ytMode) {
+            hideKeyboard(textField);
+            if (!t.isEmpty()) typeOnYouTube(t);
+            return;
+        }
         if (!t.isEmpty()) sendText(t);
         sendTextEnd();
         suppressWatcher = true;
@@ -595,13 +649,116 @@ public class MainActivity extends Activity {
         textField.setText(spoken);
         textField.setSelection(spoken.length());
         suppressWatcher = false;
-        sendText(spoken);
+        if (ytMode) typeOnYouTube(spoken);
+        else sendText(spoken);
     }
 
     private void hideKeyboard(View v) {
         InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
         if (imm != null) imm.hideSoftInputFromWindow(v.getWindowToken(), 0);
         v.clearFocus();
+    }
+
+    // ===================== Modo YouTube =====================
+
+    private void applyYtStyle() {
+        textField.setBackground(rounded(ytMode ? YT_RED : CARD));
+        textField.setHint(ytMode
+                ? "Texto para YouTube (pon el cursor en la \"a\")"
+                : "Lo que escribas aparece en la tele");
+        textField.setHintTextColor(ytMode ? Color.parseColor("#FFCDD2") : Color.parseColor("#7A808C"));
+        ytStatus.setVisibility(ytMode ? View.VISIBLE : View.GONE);
+        if (ytMode && !ytBusy) {
+            ytStatus.setText("En YouTube deja el cursor sobre la letra \"a\" antes de escribir.");
+        }
+    }
+
+    private void setYtStatus(final String s) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                ytStatus.setText(s);
+            }
+        });
+    }
+
+    private static String normalizeYt(String raw) {
+        String t = Normalizer.normalize(raw.toLowerCase(Locale.ROOT), Normalizer.Form.NFD);
+        return t.replaceAll("\\p{M}", "");
+    }
+
+    private static int[] findYt(char ch) {
+        for (int r = 0; r < YT_ROWS.length; r++) {
+            int c = YT_ROWS[r].indexOf(ch);
+            if (c >= 0) return new int[]{r, c};
+        }
+        return null;
+    }
+
+    private static void moveYt(ArrayList<long[]> steps, int r, int c, int tr, int tc) {
+        while (r < tr) { steps.add(new long[]{DOWN, YT_MOVE_MS}); r++; }
+        while (r > tr) { steps.add(new long[]{UP, YT_MOVE_MS}); r--; }
+        while (c < tc) { steps.add(new long[]{RIGHT, YT_MOVE_MS}); c++; }
+        while (c > tc) { steps.add(new long[]{LEFT, YT_MOVE_MS}); c--; }
+    }
+
+    /** Escribe el texto recorriendo el teclado de YouTube con flechas + OK. Parte y termina en la "a". */
+    private void typeOnYouTube(String raw) {
+        if (ytBusy) {
+            toast("Espera, todavía está escribiendo");
+            return;
+        }
+        String t = normalizeYt(raw);
+        final ArrayList<long[]> steps = new ArrayList<>();
+        int r = 0, c = 0;
+        int skipped = 0;
+        for (int i = 0; i < t.length(); i++) {
+            char ch = t.charAt(i);
+            if (ch >= '0' && ch <= '9') {
+                steps.add(new long[]{NUMS[ch - '0'], YT_PRESS_MS});
+                continue;
+            }
+            if (ch == ' ') {
+                moveYt(steps, r, c, YT_SPACE_ROW - 1, 0);
+                steps.add(new long[]{DOWN, YT_MOVE_MS});
+                steps.add(new long[]{OK, YT_PRESS_MS});
+                steps.add(new long[]{UP, YT_MOVE_MS});
+                r = YT_SPACE_ROW - 1;
+                c = 0;
+                continue;
+            }
+            int[] pos = findYt(ch);
+            if (pos == null) {
+                skipped++;
+                continue;
+            }
+            moveYt(steps, r, c, pos[0], pos[1]);
+            steps.add(new long[]{OK, YT_PRESS_MS});
+            r = pos[0];
+            c = pos[1];
+        }
+        moveYt(steps, r, c, 0, 0);
+        if (steps.isEmpty()) return;
+        if (skipped > 0) toast("Se omitieron " + skipped + " caracteres que no están en el teclado");
+
+        ytBusy = true;
+        final int total = steps.size();
+        final int[] idx = {0};
+        handler.post(new Runnable() {
+            @Override
+            public void run() {
+                if (!ytBusy) return;
+                if (idx[0] >= total) {
+                    ytBusy = false;
+                    setYtStatus("Listo ✓ (el cursor volvió a la \"a\")");
+                    return;
+                }
+                long[] st = steps.get(idx[0]++);
+                send(st[0]);
+                setYtStatus("Escribiendo en YouTube… " + (idx[0] * 100 / total) + "%  (toca Borrar para detener)");
+                handler.postDelayed(this, st[1]);
+            }
+        });
     }
 
     // ===================== Infrarrojo =====================
