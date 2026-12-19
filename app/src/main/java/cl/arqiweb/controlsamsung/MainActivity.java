@@ -166,6 +166,13 @@ public class MainActivity extends Activity {
         title.setPadding(0, 0, 0, px(12));
         root.addView(title);
 
+        root.addView(row(action("🔊 Receptor 5.1", BLUE, new Runnable() {
+            @Override
+            public void run() {
+                startActivity(new Intent(MainActivity.this, ReceptorActivity.class));
+            }
+        })));
+
         if (ir == null || !ir.hasIrEmitter()) {
             TextView warn = new TextView(this);
             warn.setText("No se detectó emisor infrarrojo en este celular.");
