@@ -32,7 +32,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Control del receptor 5.1 genérico (misma placa que el Pyle PT694BT).
+ * App Control Receptor: control del receptor 5.1 genérico (misma placa que el Pyle PT694BT).
  * Protocolo NEC a 38 kHz. Como los códigos no están publicados, la pantalla
  * incluye un escáner: envía códigos uno a uno y el usuario marca cuál hizo
  * reaccionar al receptor, para asignarlo a un botón.

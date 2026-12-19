@@ -7,19 +7,16 @@ android {
     compileSdk 34
 
     defaultConfig {
-        applicationId "cl.arqiweb.controlsamsung"
+        // Identificador distinto: se instala al lado de Control Samsung sin reemplazarla.
+        applicationId "cl.arqiweb.controlreceptor"
         minSdk 23
         targetSdk 34
-        versionCode 5
-        versionName "1.4"
+        versionCode 1
+        versionName "1.0"
     }
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
-}
-
-dependencies {
-    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
 }

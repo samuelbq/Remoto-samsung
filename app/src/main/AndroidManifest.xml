@@ -1,38 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Solo infrarrojo: sin internet ni otros permisos. -->
     <uses-permission android:name="android.permission.TRANSMIT_IR" />
-    <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.consumerir" android:required="false" />
 
-    <queries>
-        <intent>
-            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
-        </intent>
-    </queries>
-
-    <!-- Sin respaldo en la nube: el token de la tele queda solo en este celular.
-         Texto sin cifrar permitido solo porque las teles antiguas usan ws:// en la red local;
-         la app rechaza cualquier IP que no sea privada. -->
     <application
-        android:label="Control Samsung"
+        android:label="Control Receptor"
         android:icon="@drawable/ic_launcher"
         android:allowBackup="false"
-        android:usesCleartextTraffic="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity
-            android:name=".MainActivity"
+            android:name=".ReceptorActivity"
             android:exported="true"
-            android:screenOrientation="portrait"
-            android:windowSoftInputMode="adjustResize">
+            android:screenOrientation="portrait">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity
-            android:name=".ReceptorActivity"
-            android:exported="false"
-            android:screenOrientation="portrait" />
     </application>
 </manifest>

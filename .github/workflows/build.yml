@@ -25,16 +25,16 @@ jobs:
       - name: Compilar
         run: |
           gradle assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk ControlSamsung.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ControlReceptor.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ControlSamsung-apk
-          path: ControlSamsung.apk
+          name: ControlReceptor-apk
+          path: ControlReceptor.apk
 
       - name: Publicar APK en Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Control Samsung ${{ github.run_number }}
-          files: ControlSamsung.apk
+          tag_name: receptor-v1.0.${{ github.run_number }}
+          name: Control Receptor ${{ github.run_number }}
+          files: ControlReceptor.apk
